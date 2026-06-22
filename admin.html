@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="แผงควบคุมการจัดการร้านครัวคุณหมู — จัดการออเดอร์ เมนู โต๊ะ และรายงานยอดขาย">
+  <title>แผงควบคุม — ครัวคุณหมู</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="dark-theme">
+
+  <div class="admin-layout">
+
+    <!-- ═══════════ Sidebar Overlay (Mobile) ═══════════ -->
+    <div class="sidebar-overlay" id="sidebarOverlay" onclick="AdminApp.toggleSidebar()"></div>
+
+    <!-- ═══════════ Sidebar ═══════════ -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-logo">🐷</div>
+        <div class="sidebar-brand">
+          <h1>ครัวคุณหมู</h1>
+          <span>ระบบจัดการร้านอาหาร</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <div class="nav-section-label">เมนูหลัก</div>
+        <a class="nav-link active" data-section="dashboard" onclick="AdminApp.showSection('dashboard')">
+          <span class="nav-link-icon">📊</span>
+          แดชบอร์ด
+        </a>
+        <a class="nav-link" data-section="orders" onclick="AdminApp.showSection('orders')">
+          <span class="nav-link-icon">📋</span>
+          จัดการออเดอร์
+        </a>
+        <a class="nav-link" data-section="notifications" onclick="AdminApp.showSection('notifications')">
+          <span class="nav-link-icon">🔔</span>
+          การแจ้งเตือน
+          <span class="nav-link-badge hidden" id="notifBadge">0</span>
+        </a>
+
+        <div class="nav-section-label">จัดการข้อมูล</div>
+        <a class="nav-link" data-section="menu" onclick="AdminApp.showSection('menu')">
+          <span class="nav-link-icon">🍽️</span>
+          จัดการเมนู
+        </a>
+        <a class="nav-link" data-section="category" onclick="AdminApp.showSection('category')">
+          <span class="nav-link-icon">📂</span>
+          หมวดหมู่
+        </a>
+        <a class="nav-link" data-section="table" onclick="AdminApp.showSection('table')">
+          <span class="nav-link-icon">🪑</span>
+          จัดการโต๊ะ
+        </a>
+
+        <div class="nav-section-label">วิเคราะห์</div>
+        <a class="nav-link" data-section="report" onclick="AdminApp.showSection('report')">
+          <span class="nav-link-icon">📈</span>
+          รายงานยอดขาย
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <a class="nav-link" onclick="AdminApp.confirmResetData()">
+          <span class="nav-link-icon">🔄</span>
+          รีเซ็ตข้อมูล
+        </a>
+      </div>
+    </aside>
+
+    <!-- ═══════════ Main Content ═══════════ -->
+    <main class="main-content">
+      <!-- Header Bar -->
+      <header class="header-bar">
+        <div class="header-left">
+          <button class="hamburger-btn" id="hamburgerBtn" onclick="AdminApp.toggleSidebar()">☰</button>
+          <div>
+            <div class="header-title" id="headerTitle">แดชบอร์ด</div>
+            <div class="header-subtitle" id="headerSubtitle">ภาพรวมร้านอาหาร</div>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="header-time" id="headerTime"></div>
+          <div class="header-status">
+            <span class="status-dot"></span>
+            ออนไลน์
+          </div>
+        </div>
+      </header>
+
+      <!-- Content Wrapper -->
+      <div class="content-wrapper">
+
+        <!-- ═══════════ 1. Dashboard ═══════════ -->
+        <section class="content-section active" id="dashboardSection">
+          <div class="stats-grid" id="statsGrid">
+            <!-- Stat cards rendered by JS -->
+          </div>
+          <div class="dashboard-grid" id="dashboardGrid">
+            <!-- Recent orders & top selling rendered by JS -->
+          </div>
+        </section>
+
+        <!-- ═══════════ 2. Orders Management ═══════════ -->
+        <section class="content-section" id="ordersSection">
+          <div class="filter-tabs" id="orderFilterTabs">
+            <!-- Filter tabs rendered by JS -->
+          </div>
+          <div class="orders-grid" id="ordersGrid">
+            <!-- Order cards rendered by JS -->
+          </div>
+        </section>
+
+        <!-- ═══════════ 3. Menu Management ═══════════ -->
+        <section class="content-section" id="menuSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">จัดการเมนูอาหาร</h2>
+              <p class="section-subtitle">เพิ่ม แก้ไข ลบเมนู และจัดการสถานะ</p>
+            </div>
+            <button class="btn btn-primary" onclick="AdminApp.openMenuModal()">
+              ✚ เพิ่มเมนู
+            </button>
+          </div>
+          <div class="menu-grid" id="menuGrid">
+            <!-- Menu cards rendered by JS -->
+          </div>
+        </section>
+
+        <!-- ═══════════ 4. Category Management ═══════════ -->
+        <section class="content-section" id="categorySection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">จัดการหมวดหมู่</h2>
+              <p class="section-subtitle">จัดกลุ่มเมนูอาหารตามประเภท</p>
+            </div>
+            <button class="btn btn-primary" onclick="AdminApp.openCategoryModal()">
+              ✚ เพิ่มหมวดหมู่
+            </button>
+          </div>
+          <div class="category-grid" id="categoryGrid">
+            <!-- Category cards rendered by JS -->
+          </div>
+        </section>
+
+        <!-- ═══════════ 5. Table Management ═══════════ -->
+        <section class="content-section" id="tableSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">จัดการโต๊ะ</h2>
+              <p class="section-subtitle">เพิ่ม แก้ไข และดูสถานะโต๊ะ</p>
+            </div>
+            <button class="btn btn-primary" onclick="AdminApp.openTableModal()">
+              ✚ เพิ่มโต๊ะ
+            </button>
+          </div>
+          <div class="table-grid" id="tableGrid">
+            <!-- Table cards rendered by JS -->
+          </div>
+        </section>
+
+        <!-- ═══════════ 6. Notifications ═══════════ -->
+        <section class="content-section" id="notificationSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">การแจ้งเตือน</h2>
+              <p class="section-subtitle">ออเดอร์ใหม่ เรียกพนักงาน และขอบิล</p>
+            </div>
+            <div class="notification-actions">
+              <button class="btn btn-ghost btn-sm" onclick="AdminApp.markAllRead()">
+                ✓ อ่านทั้งหมด
+              </button>
+              <button class="btn btn-danger btn-sm" onclick="AdminApp.clearAllNotifications()">
+                🗑️ ล้างทั้งหมด
+              </button>
+            </div>
+          </div>
+          <div class="notification-list" id="notificationList">
+            <!-- Notification cards rendered by JS -->
+          </div>
+        </section>
+
+        <!-- ═══════════ 7. Sales Report ═══════════ -->
+        <section class="content-section" id="reportSection">
+          <div class="section-header">
+            <div>
+              <h2 class="section-title">รายงานยอดขาย</h2>
+              <p class="section-subtitle">สรุปยอดขายและสถิติประจำวัน</p>
+            </div>
+          </div>
+          <div class="report-stats" id="reportStats">
+            <!-- Report summary cards rendered by JS -->
+          </div>
+          <div id="reportChart">
+            <!-- Bar chart rendered by JS -->
+          </div>
+          <div id="reportTable">
+            <!-- Order history table rendered by JS -->
+          </div>
+        </section>
+
+      </div>
+    </main>
+
+  </div>
+
+  <!-- ═══════════ Toast Container ═══════════ -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ═══════════ Modal Container ═══════════ -->
+  <div id="modalContainer"></div>
+
+  <!-- ═══════════ Scripts ═══════════ -->
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/admin-app.js"></script>
+</body>
+</html>

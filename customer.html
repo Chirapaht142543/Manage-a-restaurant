@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ระบบสั่งอาหารออนไลน์ ครัวคุณหมู - อร่อยทุกจาน คุ้มค่าทุกคำ">
+  <title>ครัวคุณหมู — สั่งอาหาร</title>
+  <link rel="stylesheet" href="css/common.css">
+  <link rel="stylesheet" href="css/customer.css">
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════════
+       View 1: Table Selection
+       ══════════════════════════════════════════════ -->
+  <section id="tableSelectView" class="view active">
+    <div class="customer-container">
+      <!-- Restaurant Header -->
+      <header class="restaurant-header">
+        <div class="restaurant-logo-wrapper">
+          <span class="restaurant-logo" id="restaurantLogo">🐷</span>
+        </div>
+        <h1 class="restaurant-name" id="restaurantName">ครัวคุณหมู</h1>
+        <p class="restaurant-tagline" id="restaurantTagline">อร่อยทุกจาน คุ้มค่าทุกคำ</p>
+      </header>
+
+      <!-- Table Selection -->
+      <div class="table-select-section">
+        <h2 class="section-title">
+          <span class="section-title-icon">🪑</span>
+          เลือกโต๊ะของคุณ
+        </h2>
+        <div class="table-grid" id="tableGrid">
+          <!-- rendered by JS -->
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════
+       View 2: Menu
+       ══════════════════════════════════════════════ -->
+  <section id="menuView" class="view">
+    <div class="customer-container">
+      <!-- Top Bar -->
+      <header class="menu-topbar">
+        <div class="topbar-left">
+          <span class="table-badge" id="tableBadge">
+            <span class="table-badge-icon">🪑</span>
+            <span id="tableBadgeText">โต๊ะ 1</span>
+          </span>
+        </div>
+        <div class="topbar-center">
+          <div class="search-box">
+            <span class="search-icon">🔍</span>
+            <input type="text" id="searchInput" class="search-input" placeholder="ค้นหาเมนู...">
+            <button class="search-clear hidden" id="searchClear">✕</button>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <button class="cart-btn" id="cartBtn" onclick="CustomerApp.openCart()">
+            <span class="cart-icon">🛒</span>
+            <span class="cart-badge hidden" id="cartBadge">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Category Filter -->
+      <nav class="category-filter" id="categoryFilter">
+        <!-- rendered by JS -->
+      </nav>
+
+      <!-- Recommended Section -->
+      <div class="recommended-section" id="recommendedSection">
+        <h3 class="recommended-title">
+          <span>⭐</span> เมนูแนะนำ
+        </h3>
+        <div class="recommended-scroll" id="recommendedScroll">
+          <!-- rendered by JS -->
+        </div>
+      </div>
+
+      <!-- Menu Grid -->
+      <div class="menu-grid" id="menuGrid">
+        <!-- rendered by JS -->
+      </div>
+
+      <!-- Empty Menu State -->
+      <div class="empty-state hidden" id="menuEmpty">
+        <div class="empty-state-icon">🔍</div>
+        <div class="empty-state-title">ไม่พบเมนู</div>
+        <div class="empty-state-text">ลองค้นหาด้วยคำอื่น</div>
+      </div>
+    </div>
+
+    <!-- Floating Cart Bar -->
+    <div class="floating-cart-bar hidden" id="floatingCartBar" onclick="CustomerApp.openCart()">
+      <div class="floating-cart-info">
+        <span class="floating-cart-icon">🛒</span>
+        <span class="floating-cart-count" id="floatingCartCount">0 รายการ</span>
+      </div>
+      <div class="floating-cart-total" id="floatingCartTotal">฿0</div>
+      <span class="floating-cart-arrow">ดูตะกร้า →</span>
+    </div>
+
+    <!-- Order Status Button (shown when has orders) -->
+    <button class="order-status-fab hidden" id="orderStatusFab" onclick="CustomerApp.showView('orderStatus')">
+      <span>📋</span>
+      <span>ดูออเดอร์</span>
+    </button>
+  </section>
+
+  <!-- ══════════════════════════════════════════════
+       View 3: Cart Bottom Sheet
+       ══════════════════════════════════════════════ -->
+  <div id="cartSheet" class="cart-sheet">
+    <div class="cart-sheet-overlay" onclick="CustomerApp.closeCart()"></div>
+    <div class="cart-sheet-content">
+      <div class="cart-sheet-handle"></div>
+      <div class="cart-sheet-header">
+        <h3>🛒 ตะกร้าสั่งอาหาร</h3>
+        <button class="btn btn-ghost btn-sm" onclick="CustomerApp.closeCart()">ปิด ✕</button>
+      </div>
+      <div class="cart-sheet-body" id="cartSheetBody">
+        <!-- rendered by JS -->
+      </div>
+      <div class="cart-sheet-footer" id="cartSheetFooter">
+        <div class="cart-total-row">
+          <span class="cart-total-label">รวมทั้งหมด</span>
+          <span class="cart-total-price" id="cartTotalPrice">฿0</span>
+        </div>
+        <button class="btn btn-primary btn-lg cart-confirm-btn" id="cartConfirmBtn" onclick="CustomerApp.placeOrder()">
+          ✨ ยืนยันสั่งอาหาร
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════════
+       View 4: Order Status
+       ══════════════════════════════════════════════ -->
+  <section id="orderStatusView" class="view">
+    <div class="customer-container">
+      <!-- Header -->
+      <header class="order-status-header">
+        <button class="btn btn-ghost btn-sm" onclick="CustomerApp.showView('menu')">
+          ← กลับ
+        </button>
+        <h2>📋 สถานะออเดอร์</h2>
+        <span class="table-badge" id="orderTableBadge">
+          <span class="table-badge-icon">🪑</span>
+          <span id="orderTableBadgeText">โต๊ะ 1</span>
+        </span>
+      </header>
+
+      <!-- Order Timeline -->
+      <div class="order-list" id="orderList">
+        <!-- rendered by JS -->
+      </div>
+
+      <!-- Empty order state -->
+      <div class="empty-state hidden" id="orderEmpty">
+        <div class="empty-state-icon">📭</div>
+        <div class="empty-state-title">ยังไม่มีออเดอร์</div>
+        <div class="empty-state-text">สั่งอาหารเลย!</div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="order-actions" id="orderActions">
+        <button class="btn btn-primary" onclick="CustomerApp.showView('menu')">
+          🍽️ สั่งเพิ่ม
+        </button>
+        <button class="btn btn-warning" onclick="CustomerApp.callStaff()">
+          🔔 เรียกพนักงาน
+        </button>
+        <button class="btn btn-success" onclick="CustomerApp.requestBill()">
+          🧾 ขอบิล
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ══════════════════════════════════════════════
+       Modal: Bill Summary
+       ══════════════════════════════════════════════ -->
+  <div id="billModal" class="modal-overlay hidden">
+    <div class="modal bill-modal">
+      <div class="modal-header">
+        <h3>🧾 สรุปบิล</h3>
+        <button class="btn btn-ghost btn-sm" onclick="CustomerApp.closeBillModal()">✕</button>
+      </div>
+      <div class="modal-body" id="billModalBody">
+        <!-- rendered by JS -->
+      </div>
+      <div class="modal-footer">
+        <div class="bill-total-row">
+          <span class="bill-total-label">รวมทั้งหมด</span>
+          <span class="bill-total-price" id="billTotalPrice">฿0</span>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="CustomerApp.closeBillModal()" style="width:100%">ปิด</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- Scripts -->
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/customer-app.js"></script>
+</body>
+</html>
