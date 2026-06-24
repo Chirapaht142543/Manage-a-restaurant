@@ -19,6 +19,16 @@ const AdminApp = {
     Store.init();
     this.previousOrderCount = Store.getPendingOrders().length;
 
+    // Check Authentication
+    const user = Store.getCurrentUser();
+    if (!user) {
+      // If not authenticated, redirect to dedicated login page (index.html)
+      window.location.replace('index.html');
+      return;
+    }
+
+    this.applyRolePermissions(user);
+
     // Render initial section
     this.showSection('dashboard');
     this.updateNotificationBadge();
@@ -30,6 +40,44 @@ const AdminApp = {
     // Listen for data changes (cross-tab + same-tab)
     Store.on('sync', () => this.onDataChange());
     Store.on('data-change', () => this.onDataChange());
+  },
+
+  applyRolePermissions(user) {
+    if (!user) return;
+    
+    const statusEl = document.querySelector('.header-status');
+    if (statusEl) {
+      statusEl.innerHTML = `👤 <b>${user.name}</b> (${user.role === 'OWNER' ? 'เจ้าของร้าน' : 'พนักงาน'})`;
+    }
+
+    const isStaff = user.role === 'STAFF';
+
+    // Toggle navigation links based on role
+    document.querySelectorAll('.sidebar-nav .nav-link').forEach(link => {
+      const section = link.getAttribute('data-section');
+      if (['menu', 'category', 'report'].includes(section)) {
+        link.classList.toggle('hidden', isStaff);
+      }
+    });
+
+    // Hide reset data option for staff
+    const resetLink = document.querySelector('a[onclick="AdminApp.confirmResetData()"]');
+    if (resetLink) {
+      resetLink.classList.toggle('hidden', isStaff);
+    }
+  },
+
+  handleLogout() {
+    this.showConfirmModal(
+      '🚪 ออกจากระบบ',
+      'คุณต้องการออกจากระบบการบริหารหลังบ้านใช่หรือไม่?',
+      'โทเคนยืนยันสิทธิ์จะถูกเคลียร์ และหน้าจอจะแสดงหน้าล็อกอิน',
+      () => {
+        Store.logout();
+        this.showToast('ออกจากระบบเรียบร้อยแล้ว', 'success');
+        window.location.replace('index.html');
+      }
+    );
   },
 
   onDataChange() {
@@ -66,6 +114,13 @@ const AdminApp = {
      Navigation
      ══════════════════════════════════ */
   showSection(sectionName) {
+    const user = Store.getCurrentUser();
+    const isStaff = user && user.role === 'STAFF';
+    if (isStaff && ['menu', 'category', 'report'].includes(sectionName)) {
+      this.showToast('สิทธิ์การใช้งานของคุณไม่เพียงพอในการเข้าถึงหน้านี้', 'error');
+      return;
+    }
+
     this.currentSection = sectionName;
 
     // Update nav links
@@ -120,27 +175,31 @@ const AdminApp = {
      ══════════════════════════════════ */
   renderDashboard() {
     const stats = Store.getTodayStats();
+    const user = Store.getCurrentUser();
+    const isStaff = user && user.role === 'STAFF';
 
     // Stat cards
     const statsGrid = document.getElementById('statsGrid');
     statsGrid.innerHTML = `
       <div class="stat-card stat-orders">
-        <div class="stat-icon">📦</div>
+        <div class="stat-icon"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16zM3.27 6.96L12 12.01l8.73-5.05M12 22.08V12"/></svg></div>
         <div class="stat-value" data-target="${stats.totalOrders}">0</div>
         <div class="stat-label">ออเดอร์วันนี้</div>
       </div>
+      ${isStaff ? '' : `
       <div class="stat-card stat-revenue">
-        <div class="stat-icon">💰</div>
+        <div class="stat-icon"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
         <div class="stat-value" data-target="${stats.totalRevenue}" data-prefix="฿">฿0</div>
         <div class="stat-label">รายได้วันนี้</div>
       </div>
+      `}
       <div class="stat-card stat-active">
-        <div class="stat-icon">🔥</div>
+        <div class="stat-icon"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg></div>
         <div class="stat-value" data-target="${stats.activeOrders}">0</div>
         <div class="stat-label">ออเดอร์ที่กำลังทำ</div>
       </div>
       <div class="stat-card stat-tables">
-        <div class="stat-icon">🪑</div>
+        <div class="stat-icon"><svg class="svg-icon" style="width:24px;height:24px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg></div>
         <div class="stat-value" data-target="${stats.occupiedTables}" data-suffix="/${stats.totalTables}">0/${stats.totalTables}</div>
         <div class="stat-label">โต๊ะที่ใช้งาน</div>
       </div>
@@ -192,7 +251,7 @@ const AdminApp = {
         <div class="dashboard-card-body">
           ${topItems.length === 0 ? `
             <div class="empty-state" style="padding: var(--space-8);">
-              <div class="empty-state-icon">📊</div>
+              <div class="empty-state-icon"><svg class="svg-icon" style="width:48px;height:48px;stroke:var(--gray-500);fill:none;margin:0 auto;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></div>
               <div class="empty-state-title">ยังไม่มีข้อมูล</div>
               <div class="empty-state-text">สถิติจะแสดงเมื่อมีออเดอร์</div>
             </div>
@@ -260,16 +319,16 @@ const AdminApp = {
         ทั้งหมด <span class="tab-count">(${counts.all})</span>
       </button>
       <button class="filter-tab ${filterStatus === 'pending' ? 'active' : ''}" onclick="AdminApp.renderOrders('pending')">
-        ⏳ รอรับ <span class="tab-count">(${counts.pending})</span>
+        รอรับ <span class="tab-count">(${counts.pending})</span>
       </button>
       <button class="filter-tab ${filterStatus === 'preparing' ? 'active' : ''}" onclick="AdminApp.renderOrders('preparing')">
-        👨‍🍳 กำลังปรุง <span class="tab-count">(${counts.preparing})</span>
+        กำลังปรุง <span class="tab-count">(${counts.preparing})</span>
       </button>
       <button class="filter-tab ${filterStatus === 'ready' ? 'active' : ''}" onclick="AdminApp.renderOrders('ready')">
-        ✅ พร้อมเสิร์ฟ <span class="tab-count">(${counts.ready})</span>
+        พร้อมเสิร์ฟ <span class="tab-count">(${counts.ready})</span>
       </button>
       <button class="filter-tab ${filterStatus === 'served' ? 'active' : ''}" onclick="AdminApp.renderOrders('served')">
-        🍽️ เสิร์ฟแล้ว <span class="tab-count">(${counts.served})</span>
+        เสิร์ฟแล้ว <span class="tab-count">(${counts.served})</span>
       </button>
     `;
 
@@ -284,7 +343,9 @@ const AdminApp = {
     if (filtered.length === 0) {
       gridEl.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
-          <div class="empty-state-icon">📭</div>
+          <div class="empty-state-icon">
+            <svg class="svg-icon" style="width: 48px; height: 48px; stroke: var(--gray-500); fill: none; margin: 0 auto;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9l5 5z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M16 13H8M16 17H8M10 9H8"/></svg>
+          </div>
           <div class="empty-state-title">ไม่มีออเดอร์</div>
           <div class="empty-state-text">${filterStatus ? 'ไม่พบออเดอร์ในสถานะนี้' : 'ยังไม่มีออเดอร์วันนี้'}</div>
         </div>
@@ -408,7 +469,9 @@ const AdminApp = {
     if (items.length === 0) {
       gridEl.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
-          <div class="empty-state-icon">🍽️</div>
+          <div class="empty-state-icon">
+            <svg class="svg-icon" style="width: 48px; height: 48px; stroke: var(--gray-500); fill: none; margin: 0 auto;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          </div>
           <div class="empty-state-title">ยังไม่มีเมนู</div>
           <div class="empty-state-text">คลิก "เพิ่มเมนู" เพื่อเริ่มเพิ่มเมนูอาหาร</div>
         </div>
@@ -423,7 +486,7 @@ const AdminApp = {
           <div class="menu-card-info">
             <div class="menu-card-name">
               ${item.name}
-              ${item.isRecommended ? '<span class="recommended-badge">⭐ แนะนำ</span>' : ''}
+              ${item.isRecommended ? '<span class="recommended-badge" style="display:inline-flex;align-items:center;gap:4px;"><svg class="svg-icon" style="width:10px;height:10px;fill:currentColor;stroke:none;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> แนะนำ</span>' : ''}
             </div>
             <div class="menu-card-category">${catMap[item.categoryId] || 'ไม่มีหมวดหมู่'}</div>
           </div>
@@ -446,8 +509,8 @@ const AdminApp = {
           </label>
         </div>
         <div class="menu-card-actions">
-          <button class="btn btn-ghost btn-sm" onclick="AdminApp.openMenuModal('${item.id}')">✏️ แก้ไข</button>
-          <button class="btn btn-danger btn-sm" onclick="AdminApp.deleteMenuItem('${item.id}')">🗑️ ลบ</button>
+          <button class="btn btn-ghost btn-sm" onclick="AdminApp.openMenuModal('${item.id}')" style="display:inline-flex; align-items:center; gap:4px;"><svg class="svg-icon" style="width: 12px; height: 12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> แก้ไข</button>
+          <button class="btn btn-danger btn-sm" onclick="AdminApp.deleteMenuItem('${item.id}')" style="display:inline-flex; align-items:center; gap:4px;"><svg class="svg-icon" style="width: 12px; height: 12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> ลบ</button>
         </div>
       </div>
     `).join('');
@@ -503,14 +566,14 @@ const AdminApp = {
             </select>
           </div>
           <div class="toggle-field">
-            <span class="toggle-field-label">⭐ เมนูแนะนำ</span>
+            <span class="toggle-field-label" style="display:inline-flex; align-items:center; gap:4px;"><svg class="svg-icon" style="width: 12px; height: 12px; fill: var(--warning); stroke: none;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg> เมนูแนะนำ</span>
             <label class="toggle">
               <input type="checkbox" id="menuRecommended" ${isEdit && item.isRecommended ? 'checked' : ''}>
               <span class="toggle-slider"></span>
             </label>
           </div>
           <div class="toggle-field">
-            <span class="toggle-field-label">🟢 เปิดขาย</span>
+            <span class="toggle-field-label" style="display:inline-flex; align-items:center; gap:4px;"><span class="status-dot success" style="width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block;"></span> เปิดขาย</span>
             <label class="toggle">
               <input type="checkbox" id="menuAvailable" ${!isEdit || item.isAvailable ? 'checked' : ''}>
               <span class="toggle-slider"></span>
@@ -520,7 +583,7 @@ const AdminApp = {
         <div class="modal-footer">
           <button class="btn btn-ghost" onclick="AdminApp.closeModal('menuModal')">ยกเลิก</button>
           <button class="btn btn-primary" onclick="AdminApp.saveMenuItem()">
-            ${isEdit ? '💾 บันทึก' : '✚ เพิ่มเมนู'}
+            ${isEdit ? '<svg class="svg-icon" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle;margin-top:-2px;margin-right:4px;" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"></polyline></svg>บันทึก' : '<svg class="svg-icon" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;vertical-align:middle;margin-top:-2px;margin-right:4px;" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"></line></svg>เพิ่มเมนู' }
           </button>
         </div>
       </div>
@@ -679,11 +742,21 @@ const AdminApp = {
   renderTables() {
     const tables = Store.getTables();
     const gridEl = document.getElementById('tableGrid');
+    const user = Store.getCurrentUser();
+    const isStaff = user && user.role === 'STAFF';
+
+    // Hide add table button for staff
+    const addTableBtn = document.querySelector('button[onclick="AdminApp.openTableModal()"]');
+    if (addTableBtn) {
+      addTableBtn.classList.toggle('hidden', isStaff);
+    }
 
     if (tables.length === 0) {
       gridEl.innerHTML = `
         <div class="empty-state" style="grid-column: 1 / -1;">
-          <div class="empty-state-icon">🪑</div>
+          <div class="empty-state-icon">
+            <svg class="svg-icon" style="width: 48px; height: 48px; stroke: var(--gray-500); fill: none; margin: 0 auto;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9"></rect><rect x="14" y="3" width="7" height="5"></rect><rect x="14" y="12" width="7" height="9"></rect><rect x="3" y="16" width="7" height="5"></rect></svg>
+          </div>
           <div class="empty-state-title">ยังไม่มีโต๊ะ</div>
           <div class="empty-state-text">คลิก "เพิ่มโต๊ะ" เพื่อเริ่มเพิ่มโต๊ะ</div>
         </div>
@@ -696,30 +769,297 @@ const AdminApp = {
       return `
         <div class="table-card status-${table.status} stagger-${(i % 10) + 1}">
           <div class="table-number">${table.number}</div>
-          <div class="table-seats">💺 ${table.seats} ที่นั่ง</div>
-          <div class="table-status-label">${isAvailable ? '🟢 ว่าง' : '🔴 ใช้งาน'}</div>
-          <div class="table-actions">
-            <button class="btn btn-ghost btn-sm" onclick="AdminApp.toggleTableStatus('${table.id}')" title="สลับสถานะ">
-              ${isAvailable ? '🔒 ตั้งเป็นใช้งาน' : '🔓 ตั้งเป็นว่าง'}
-            </button>
+          <div class="table-seats" style="display:inline-flex; align-items:center; gap:4px; justify-content:center; width:100%;">
+            <svg class="svg-icon" style="width:12px;height:12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+            ${table.seats} ที่นั่ง
           </div>
-          <div class="table-actions">
-            <button class="btn btn-ghost btn-sm" onclick="AdminApp.openTableModal('${table.id}')">✏️ แก้ไข</button>
-            <button class="btn btn-danger btn-sm" onclick="AdminApp.deleteTable('${table.id}')">🗑️ ลบ</button>
+          <div class="table-status-label">
+            ${isAvailable ? '<span style="display:inline-flex; align-items:center; gap:4px;"><span class="status-dot success" style="width: 8px; height: 8px; border-radius: 50%; background: var(--success); display: inline-block;"></span> ว่าง</span>' : '<span style="display:inline-flex; align-items:center; gap:4px;"><span class="status-dot danger" style="width: 8px; height: 8px; border-radius: 50%; background: var(--danger); display: inline-block;"></span> ใช้งาน</span>'}
           </div>
+          
+          <div class="table-actions" style="margin-bottom: -5px; margin-top: 10px;">
+            ${isAvailable ? `
+              <button class="btn btn-primary btn-sm" onclick="AdminApp.handleOpenTableSession('${table.id}')" style="width: 100%; display: flex; justify-content: center; align-items: center; gap: 4px; background: linear-gradient(135deg, #10b981 0%, #059669 100%); border: none; font-weight: 600;">
+                เปิดโต๊ะ & QR Code
+              </button>
+            ` : `
+              <button class="btn btn-primary btn-sm" onclick="AdminApp.handleShowTableQR('${table.id}')" style="width: 100%; display: flex; justify-content: center; align-items: center; gap: 4px; background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%); border: none; font-weight: 600;">
+                ดู QR Code สั่งอาหาร
+              </button>
+            `}
+          </div>
+
+          <div class="table-actions" style="margin-bottom: -5px;">
+            ${isAvailable ? '' : `
+              <button class="btn btn-ghost btn-sm" onclick="AdminApp.handleCloseTableSession('${table.id}')" style="width: 100%; justify-content: center; color: var(--danger-color); border: 1px solid var(--danger-color);">
+                ปิดโต๊ะ / เช็คบิล
+              </button>
+            `}
+          </div>
+
+          ${isStaff ? '' : `
+            <div class="table-actions">
+              <button class="btn btn-ghost btn-sm" onclick="AdminApp.openTableModal('${table.id}')" style="flex: 1; justify-content: center; display:inline-flex; align-items:center; gap:4px;"><svg class="svg-icon" style="width: 12px; height: 12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg> แก้ไข</button>
+              <button class="btn btn-danger btn-sm" onclick="AdminApp.deleteTable('${table.id}')" style="flex: 1; justify-content: center; display:inline-flex; align-items:center; gap:4px;"><svg class="svg-icon" style="width: 12px; height: 12px;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg> ลบ</button>
+            </div>
+          `}
         </div>
       `;
     }).join('');
   },
 
-  toggleTableStatus(tableId) {
+  async handleOpenTableSession(tableId) {
+    try {
+      this.showToast('กำลังเปิดโต๊ะและสร้าง QR Code...', 'info');
+      const result = await Store.openTableSession(tableId);
+      this.showToast(`เปิดโต๊ะ ${result.session.tableNumber} เรียบร้อยแล้ว`, 'success');
+      this.renderTables();
+      
+      // แสดง modal QR Code
+      this.showTableQRModal(result.session.tableNumber, result.qrCode, result.dynamicUrl);
+    } catch (err) {
+      console.error(err);
+      this.showToast(err.message || 'ไม่สามารถเปิดโต๊ะได้', 'error');
+    }
+  },
+
+  handleShowTableQR(tableId) {
     const table = Store.getTableById(tableId);
     if (!table) return;
-    const newStatus = table.status === APP_DATA.TABLE_STATUS.AVAILABLE
-      ? APP_DATA.TABLE_STATUS.OCCUPIED
-      : APP_DATA.TABLE_STATUS.AVAILABLE;
-    Store.updateTable(tableId, { status: newStatus });
-    this.showToast(`โต๊ะ ${table.number} เปลี่ยนสถานะเป็น${newStatus === 'available' ? 'ว่าง' : 'ใช้งาน'}`, 'success');
+
+    const sessions = Store.getSessions();
+    const session = sessions.find(s => s.tableId === tableId && s.status === 'ACTIVE');
+    
+    if (session) {
+      this.showTableQRModal(table.number, session.qrCode, session.dynamicUrl);
+    } else {
+      // Fallback กรณีไม่มี session แต่โต๊ะเป็น occupied
+      const currentUrl = window.location.href;
+      const dynamicUrl = currentUrl.replace('admin.html', `customer.html?table=${table.number}`);
+      const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(dynamicUrl)}`;
+      this.showTableQRModal(table.number, qrCodeUrl, dynamicUrl);
+    }
+  },
+
+  handleCloseTableSession(tableId) {
+    const table = Store.getTableById(tableId);
+    if (!table) return;
+
+    this.showConfirmModal(
+      '🔒 ปิดเซสชันโต๊ะ',
+      `ต้องการเคลียร์โต๊ะ ${table.number} กลับเป็นว่างใช่หรือไม่?`,
+      'ลิงก์ QR Code เดิมของโต๊ะนี้จะหมดอายุทันที และไม่สามารถใช้สั่งอาหารเพิ่มได้อีก',
+      () => {
+        Store.updateTable(tableId, { status: APP_DATA.TABLE_STATUS.AVAILABLE });
+        Store.expireSessionForTable(table.number);
+        this.showToast(`โต๊ะ ${table.number} ปิดเซสชันเรียบร้อยแล้ว`, 'success');
+        this.renderTables();
+      }
+    );
+  },
+
+  /* ══════════════════════════════════
+     QR Code Management
+     ══════════════════════════════════ */
+  showTableQRModal(tableNumber, qrCodeUrl, customerUrl) {
+    // Create the modal element
+    const modal = document.createElement('div');
+    modal.className = 'modal-overlay';
+    modal.id = 'qrModal';
+
+    modal.innerHTML = `
+      <div class="modal qr-modal" style="max-width: 460px;">
+        <div class="modal-header">
+          <h3>📱 QR Code สำหรับ โต๊ะ ${tableNumber}</h3>
+          <button class="btn btn-icon btn-ghost btn-sm" onclick="AdminApp.closeModal('qrModal')">✕</button>
+        </div>
+        <div class="modal-body" style="text-align: center; padding: var(--space-5);">
+          <div class="qr-code-wrapper" style="background: white; padding: var(--space-4); border-radius: var(--radius-lg); display: inline-block; box-shadow: 0 4px 20px rgba(0,0,0,0.06); margin-bottom: var(--space-4); border: 1px solid var(--border-color);">
+            <img id="qrImage" src="${qrCodeUrl}" alt="QR Code โต๊ะ ${tableNumber}" style="width: 220px; height: 220px; display: block;" />
+          </div>
+          
+          <div class="form-group" style="text-align: left; margin-bottom: 0;">
+            <label class="form-label">ลิงก์สั่งอาหารของโต๊ะนี้</label>
+            <div style="display: flex; gap: var(--space-2);">
+              <input type="text" class="form-input" id="qrTargetUrl" value="${customerUrl}" style="font-family: monospace; font-size: var(--text-xs); flex: 1;" readonly />
+              <button class="btn btn-ghost btn-sm" onclick="AdminApp.regenerateQR('${tableNumber}')" style="white-space: nowrap;">อัปเดต</button>
+            </div>
+            <p style="font-size: 11px; color: var(--dark-text-dim); margin-top: var(--space-2); line-height: 1.4;">
+              💡 ลิงก์นี้ผูกกับรหัส Session ปลอดภัยเฉพาะกลุ่มลูกค้าโต๊ะนี้เท่านั้น หากปิดโต๊ะลิงก์จะหมดอายุทันที
+            </p>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content: space-between; display: flex; gap: var(--space-2);">
+          <button class="btn btn-ghost" onclick="AdminApp.closeModal('qrModal')">ปิด</button>
+          <div style="display: flex; gap: var(--space-2);">
+            <button class="btn btn-ghost" onclick="AdminApp.downloadQR('${tableNumber}')" style="border: 1px solid var(--border-color); display: flex; align-items: center; gap: 4px;">
+              💾 ดาวน์โหลดรูป
+            </button>
+            <button class="btn btn-primary" onclick="AdminApp.printQR('${tableNumber}')" style="display: flex; align-items: center; gap: 4px;">
+              🖨️ พิมพ์ QR Code
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('modalContainer').appendChild(modal);
+  },
+
+  regenerateQR(tableNumber) {
+    const customUrl = document.getElementById('qrTargetUrl').value;
+    if (!customUrl.trim()) {
+      this.showToast('กรุณากรอก URL ที่ถูกต้อง', 'error');
+      return;
+    }
+    const qrImage = document.getElementById('qrImage');
+    // อัปเดตลิงก์ใหม่ใน QR
+    qrImage.src = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(customUrl)}`;
+    this.showToast('อัปเดตลิงก์ QR Code แล้ว', 'success');
+  },
+
+  printQR(tableNumber) {
+    const qrImageSrc = document.getElementById('qrImage').src;
+    
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) {
+      this.showToast('ไม่สามารถเปิดหน้าต่างพิมพ์ได้ กรุณาปิดการบล็อกป๊อปอัป', 'error');
+      return;
+    }
+
+    printWindow.document.write(`
+      <html>
+        <head>
+          <title>พิมพ์ QR Code โต๊ะ ${tableNumber}</title>
+          <style>
+            @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&family=Sarabun:wght@400;600;800&display=swap');
+            body {
+              font-family: 'Outfit', 'Sarabun', sans-serif;
+              text-align: center;
+              padding: 40px;
+              color: #0f172a;
+              background-color: #ffffff;
+            }
+            .qr-card {
+              border: 3px dashed #3b82f6;
+              padding: 40px 30px;
+              border-radius: 24px;
+              display: inline-block;
+              max-width: 380px;
+              box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.1);
+            }
+            .logo {
+              font-size: 54px;
+              margin-bottom: 10px;
+            }
+            .shop-name {
+              font-size: 28px;
+              font-weight: 800;
+              margin: 0;
+              color: #1e293b;
+              letter-spacing: -0.5px;
+            }
+            .tagline {
+              font-size: 14px;
+              color: #64748b;
+              margin: 5px 0 25px 0;
+            }
+            .qr-wrapper {
+              background: #f8fafc;
+              padding: 20px;
+              border-radius: 16px;
+              display: inline-block;
+              margin-bottom: 25px;
+              border: 1px solid #e2e8f0;
+            }
+            .qr-img {
+              width: 220px;
+              height: 220px;
+              display: block;
+            }
+            .table-badge {
+              background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+              color: #ffffff;
+              font-size: 32px;
+              font-weight: 800;
+              padding: 10px 30px;
+              border-radius: 9999px;
+              display: inline-block;
+              margin-bottom: 15px;
+              box-shadow: 0 4px 12px rgba(37, 99, 235, 0.2);
+            }
+            .instruction {
+              font-size: 15px;
+              font-weight: 600;
+              color: #475569;
+              margin: 10px 0;
+            }
+            .sub-instruction {
+              font-size: 12px;
+              color: #94a3b8;
+            }
+          </style>
+        </head>
+        <body>
+          <div class="qr-card">
+            <div class="logo">🐷</div>
+            <h1 class="shop-name">ครัวคุณหมู</h1>
+            <p class="tagline">อร่อยทุกจาน คุ้มค่าทุกคำ</p>
+            <div class="qr-wrapper">
+              <img class="qr-img" src="${qrImageSrc}" alt="QR Code">
+            </div>
+            <div>
+              <div class="table-badge">โต๊ะ ${tableNumber}</div>
+            </div>
+            <p class="instruction">📱 สแกนเพื่อสั่งอาหาร & เรียกพนักงาน</p>
+            <p class="sub-instruction">Scan to order food & call staff</p>
+          </div>
+          <script>
+            const img = document.querySelector('.qr-img');
+            if (img.complete) {
+              window.print();
+              window.close();
+            } else {
+              img.onload = function() {
+                window.print();
+                window.close();
+              };
+              img.onerror = function() {
+                window.print();
+                window.close();
+              };
+            }
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
+  },
+
+  async downloadQR(tableNumber) {
+    const finalUrl = document.getElementById('qrTargetUrl').value;
+    const qrImageSrc = `https://api.qrserver.com/v1/create-qr-code/?size=500x500&data=${encodeURIComponent(finalUrl)}`;
+    
+    try {
+      this.showToast('กำลังดาวน์โหลดรูปภาพ...', 'info');
+      const response = await fetch(qrImageSrc);
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = `table_${tableNumber}_qr.png`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(blobUrl);
+      this.showToast('ดาวน์โหลดเรียบร้อยแล้ว!', 'success');
+    } catch (error) {
+      console.error('Download QR failed, using fallback:', error);
+      // Fallback: open in new tab
+      window.open(qrImageSrc, '_blank');
+      this.showToast('เปิดรูปภาพในแท็บใหม่เพื่อบันทึก', 'success');
+    }
   },
 
   openTableModal(tableId = null) {
@@ -805,7 +1145,9 @@ const AdminApp = {
     if (notifications.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div class="empty-state-icon">🔔</div>
+          <div class="empty-state-icon">
+            <svg class="svg-icon" style="width: 48px; height: 48px; stroke: var(--gray-500); fill: none; margin: 0 auto;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          </div>
           <div class="empty-state-title">ไม่มีการแจ้งเตือน</div>
           <div class="empty-state-text">การแจ้งเตือนจะปรากฏเมื่อมีออเดอร์ใหม่หรือลูกค้าเรียก</div>
         </div>
@@ -814,14 +1156,14 @@ const AdminApp = {
     }
 
     const typeIcons = {
-      new_order: '🛎️',
-      call_staff: '🙋',
-      request_bill: '💰',
+      new_order: `<svg class="svg-icon" style="width: 16px; height: 16px; stroke: var(--primary); fill:none;" viewBox="0 0 24 24" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
+      call_staff: `<svg class="svg-icon" style="width: 16px; height: 16px; stroke: var(--info); fill:none;" viewBox="0 0 24 24" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
+      request_bill: `<svg class="svg-icon" style="width: 16px; height: 16px; stroke: var(--success); fill:none;" viewBox="0 0 24 24" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="16" y1="2" x2="16" y2="4"/><line x1="8" y1="2" x2="8" y2="4"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`,
     };
 
     listEl.innerHTML = notifications.map((notif, i) => `
       <div class="notification-card ${notif.isRead ? '' : 'unread'} stagger-${(i % 10) + 1}" onclick="AdminApp.markNotifRead('${notif.id}')">
-        <div class="notification-icon">${typeIcons[notif.type] || '🔔'}</div>
+        <div class="notification-icon">${typeIcons[notif.type] || '<svg class="svg-icon" style="width:16px;height:16px;stroke:currentColor;fill:none;" viewBox="0 0 24 24" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>'}</div>
         <div class="notification-body">
           <div class="notification-message">${notif.message}</div>
           <div class="notification-time">${this.timeAgo(notif.createdAt)}</div>
@@ -842,7 +1184,7 @@ const AdminApp = {
 
   clearAllNotifications() {
     this.showConfirmModal(
-      '🗑️ ล้างการแจ้งเตือน',
+      'ล้างการแจ้งเตือน',
       'ต้องการล้างการแจ้งเตือนทั้งหมดหรือไม่?',
       'การแจ้งเตือนจะถูกลบทั้งหมด',
       () => {
@@ -890,7 +1232,7 @@ const AdminApp = {
     const maxCount = topItems.length > 0 ? topItems[0].orderCount : 1;
     document.getElementById('reportChart').innerHTML = topItems.length > 0 ? `
       <div class="chart-section">
-        <div class="chart-title">🏆 เมนูขายดี</div>
+        <div class="chart-title"><svg class="svg-icon" style="width:16px;height:16px;fill:var(--warning);stroke:none;display:inline-block;vertical-align:middle;margin-top:-2px;margin-right:6px;" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>เมนูขายดี</div>
         <div class="bar-chart">
           ${topItems.map(item => `
             <div class="bar-row">
@@ -909,10 +1251,10 @@ const AdminApp = {
     // Order history table
     document.getElementById('reportTable').innerHTML = `
       <div class="report-table-wrapper">
-        <div class="report-table-header">📋 ประวัติออเดอร์วันนี้</div>
+        <div class="report-table-header"><svg class="svg-icon" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;display:inline-block;vertical-align:middle;margin-top:-2px;margin-right:6px;" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>ประวัติออเดอร์วันนี้</div>
         ${todayOrders.length === 0 ? `
           <div class="empty-state" style="padding: var(--space-8);">
-            <div class="empty-state-icon">📊</div>
+            <div class="empty-state-icon"><svg class="svg-icon" style="width:48px;height:48px;stroke:var(--gray-500);fill:none;margin:0 auto;" viewBox="0 0 24 24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg></div>
             <div class="empty-state-title">ยังไม่มีออเดอร์วันนี้</div>
           </div>
         ` : `
@@ -976,7 +1318,7 @@ const AdminApp = {
     const toast = document.createElement('div');
     toast.className = `toast toast-${type}`;
 
-    const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+    const icons = { success: '<span style="color:var(--success);">•</span>', error: '<span style="color:var(--danger);">•</span>', warning: '<span style="color:var(--warning);">•</span>', info: '<span style="color:var(--info);">•</span>' };
     toast.innerHTML = `<span>${icons[type] || ''}</span><span>${message}</span>`;
 
     container.appendChild(toast);
@@ -1004,7 +1346,7 @@ const AdminApp = {
     modal.innerHTML = `
       <div class="modal" style="max-width: 400px;">
         <div class="confirm-modal-body">
-          <div class="confirm-icon">⚠️</div>
+          <div class="confirm-icon"><svg class="svg-icon" style="width:36px;height:36px;stroke:var(--warning);fill:none;" viewBox="0 0 24 24" stroke-width="2"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></div>
           <div class="confirm-text">${text}</div>
           <div class="confirm-subtext">${subtext}</div>
         </div>
@@ -1028,7 +1370,7 @@ const AdminApp = {
      ══════════════════════════════════ */
   confirmResetData() {
     this.showConfirmModal(
-      '🔄 รีเซ็ตข้อมูล',
+      'รีเซ็ตข้อมูล',
       'ต้องการรีเซ็ตข้อมูลทั้งหมดหรือไม่?',
       'ข้อมูลทั้งหมดจะถูกรีเซ็ตกลับเป็นค่าเริ่มต้น',
       () => {

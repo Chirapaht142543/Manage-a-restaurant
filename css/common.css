@@ -10,14 +10,14 @@
    ══════════════════════════════════ */
 :root {
   /* ── Brand Colors ── */
-  --primary:        hsl(25, 95%, 53%);
-  --primary-light:  hsl(25, 95%, 63%);
-  --primary-dark:   hsl(25, 95%, 43%);
-  --primary-glow:   hsla(25, 95%, 53%, 0.3);
+  --primary:        hsl(24, 96%, 53%);     /* Clean warm orange #f97316 */
+  --primary-light:  hsl(24, 96%, 63%);     /* #fb923c */
+  --primary-dark:   hsl(22, 90%, 43%);     /* #ea580c */
+  --primary-glow:   rgba(249, 115, 22, 0.15);
 
-  --accent:         hsl(150, 50%, 45%);
-  --accent-light:   hsl(150, 50%, 55%);
-  --accent-dark:    hsl(150, 50%, 35%);
+  --accent:         hsl(142, 70%, 45%);    /* Refined emerald green #10b981 */
+  --accent-light:   hsl(142, 70%, 55%);    /* #34d399 */
+  --accent-dark:    hsl(142, 70%, 35%);    /* #059669 */
 
   /* ── Semantic Colors ── */
   --success:    #10b981;
@@ -27,34 +27,34 @@
 
   /* ── Neutrals ── */
   --white:      #ffffff;
-  --gray-50:    #f9fafb;
-  --gray-100:   #f3f4f6;
-  --gray-200:   #e5e7eb;
-  --gray-300:   #d1d5db;
-  --gray-400:   #9ca3af;
-  --gray-500:   #6b7280;
-  --gray-600:   #4b5563;
-  --gray-700:   #374151;
-  --gray-800:   #1f2937;
-  --gray-900:   #111827;
+  --gray-50:    #f8fafc;
+  --gray-100:   #f1f5f9;
+  --gray-200:   #e2e8f0;
+  --gray-300:   #cbd5e1;
+  --gray-400:   #94a3b8;
+  --gray-500:   #64748b;
+  --gray-600:   #475569;
+  --gray-700:   #334155;
+  --gray-800:   #1e293b;
+  --gray-900:   #0f172a;
   --black:      #000000;
 
   /* ── Dark Theme (Admin) ── */
-  --dark-bg:        hsl(220, 30%, 8%);
-  --dark-surface:   hsl(220, 25%, 12%);
-  --dark-card:      hsl(220, 22%, 15%);
-  --dark-border:    hsl(220, 20%, 22%);
-  --dark-hover:     hsl(220, 20%, 18%);
-  --dark-text:      hsl(220, 15%, 85%);
-  --dark-text-dim:  hsl(220, 15%, 55%);
+  --dark-bg:        #0f172a;
+  --dark-surface:   #1e293b;
+  --dark-card:      #1e293b;
+  --dark-border:    #334155;
+  --dark-hover:     #334155;
+  --dark-text:      #f8fafc;
+  --dark-text-dim:  #94a3b8;
 
   /* ── Warm Theme (Customer) ── */
-  --warm-bg:        hsl(30, 40%, 97%);
-  --warm-surface:   hsl(30, 30%, 99%);
+  --warm-bg:        #fafafa;
+  --warm-surface:   #ffffff;
   --warm-card:      #ffffff;
-  --warm-border:    hsl(30, 20%, 90%);
-  --warm-text:      hsl(30, 10%, 15%);
-  --warm-text-dim:  hsl(30, 10%, 50%);
+  --warm-border:    #f1f5f9;
+  --warm-text:      #0f172a;
+  --warm-text-dim:  #64748b;
 
   /* ── Typography ── */
   --font-thai:    'Prompt', sans-serif;
@@ -325,6 +325,7 @@ ul, ol {
   flex-direction: column;
   gap: var(--space-3);
   max-width: 380px;
+  pointer-events: none;
 }
 
 .toast {
@@ -338,6 +339,7 @@ ul, ol {
   gap: var(--space-3);
   font-size: var(--text-sm);
   font-weight: 500;
+  pointer-events: auto;
 }
 
 .toast-success {
@@ -734,3 +736,22 @@ ul, ol {
    lg:  1024px
    xl:  1280px
    ══════════════════════════════════ */
+
+/* ── Global SVG Icon Styles ── */
+.svg-icon {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  display: inline-block;
+  vertical-align: middle;
+  transition: stroke var(--duration-fast) var(--ease-out);
+}
+.btn .svg-icon {
+  width: 18px;
+  height: 18px;
+  margin-top: -2px;
+}

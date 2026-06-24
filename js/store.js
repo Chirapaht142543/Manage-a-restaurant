@@ -247,6 +247,174 @@ const Store = {
   },
 
   /* ══════════════════════════════════
+     Authentication & Role Control (Task 2)
+     ══════════════════════════════════ */
+  getAuthToken() {
+    return localStorage.getItem('resto_auth_token');
+  },
+
+  getCurrentUser() {
+    try {
+      const data = localStorage.getItem('resto_auth_user');
+      return data ? JSON.parse(data) : null;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  async login(username, password) {
+    const isBackendActive = await this.checkBackend();
+    if (isBackendActive) {
+      try {
+        const res = await fetch('http://localhost:5000/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ username, password })
+        });
+        const data = await res.json();
+        if (data.success) {
+          localStorage.setItem('resto_auth_token', data.data.token);
+          localStorage.setItem('resto_auth_user', JSON.stringify(data.data.user));
+          this._emit('auth-change', { user: data.data.user });
+          return data.data.user;
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (err) {
+        console.warn('Backend login failed, falling back to local simulation:', err);
+      }
+    }
+
+    const u = username.toLowerCase().trim();
+    if (u === 'owner' && password === 'owner123') {
+      const mockUser = { id: 'user-owner', username: 'owner', name: 'สมชาย (เจ้าของร้าน)', role: 'OWNER' };
+      localStorage.setItem('resto_auth_token', 'mock-owner-token');
+      localStorage.setItem('resto_auth_user', JSON.stringify(mockUser));
+      this._emit('auth-change', { user: mockUser });
+      return mockUser;
+    } else if (u === 'staff' && password === 'staff123') {
+      const mockUser = { id: 'user-staff', username: 'staff', name: 'สมศรี (พนักงานเสิร์ฟ)', role: 'STAFF' };
+      localStorage.setItem('resto_auth_token', 'mock-staff-token');
+      localStorage.setItem('resto_auth_user', JSON.stringify(mockUser));
+      this._emit('auth-change', { user: mockUser });
+      return mockUser;
+    } else {
+      throw new Error('ชื่อผู้ใช้งานหรือรหัสผ่านไม่ถูกต้อง');
+    }
+  },
+
+  logout() {
+    localStorage.removeItem('resto_auth_token');
+    localStorage.removeItem('resto_auth_user');
+    this._emit('auth-change', { user: null });
+  },
+
+  /* ══════════════════════════════════
+     Session Management (Task 1)
+     ══════════════════════════════════ */
+  async checkBackend() {
+    try {
+      const res = await fetch('http://localhost:5000/health');
+      return res.ok;
+    } catch (e) {
+      return false;
+    }
+  },
+
+  getSessions() {
+    try {
+      const data = localStorage.getItem('resto_sessions');
+      return data ? JSON.parse(data) : [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  saveSessions(sessions) {
+    localStorage.setItem('resto_sessions', JSON.stringify(sessions));
+    this._emit('data-change', { key: 'resto_sessions' });
+  },
+
+  async openTableSession(tableId) {
+    const table = this.getTableById(tableId);
+    if (!table) throw new Error('ไม่พบข้อมูลโต๊ะ');
+
+    const isBackendActive = await this.checkBackend();
+    if (isBackendActive) {
+      try {
+        const res = await fetch(`http://localhost:5000/api/tables/${tableId}/open`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + this.getAuthToken()
+          }
+        });
+        const data = await res.json();
+        if (data.success) {
+          this.updateTable(tableId, { status: APP_DATA.TABLE_STATUS.OCCUPIED });
+          return data.data;
+        } else {
+          throw new Error(data.error);
+        }
+      } catch (err) {
+        console.warn('Backend call failed, falling back to local simulation:', err);
+      }
+    }
+
+    if (table.status === APP_DATA.TABLE_STATUS.OCCUPIED) {
+      throw new Error(`โต๊ะ ${table.number} กำลังใช้งานอยู่`);
+    }
+
+    const mockToken = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+      .map(b => b.toString(16).padStart(2, '0')).join('');
+
+    const newSession = {
+      id: 'session-' + Date.now(),
+      tableId: tableId,
+      tableNumber: table.number,
+      token: mockToken,
+      status: 'ACTIVE',
+      openedAt: new Date().toISOString()
+    };
+
+    const sessions = this.getSessions();
+    sessions.push(newSession);
+    this.saveSessions(sessions);
+
+    this.updateTable(tableId, { status: APP_DATA.TABLE_STATUS.OCCUPIED });
+
+    const currentUrl = window.location.href;
+    const dynamicUrl = currentUrl.replace('admin.html', `customer.html?session=${mockToken}`);
+    const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(dynamicUrl)}`;
+
+    return {
+      session: newSession,
+      qrCode: qrCodeUrl,
+      dynamicUrl: dynamicUrl
+    };
+  },
+
+  async getTableBySessionToken(token) {
+    const sessions = this.getSessions();
+    const session = sessions.find(s => s.token === token && s.status === 'ACTIVE');
+    if (!session) return null;
+    return this.getTableById(session.tableId);
+  },
+
+  expireSessionForTable(tableNumber) {
+    const sessions = this.getSessions();
+    const updated = sessions.map(s => {
+      if (s.tableNumber === Number(tableNumber) && s.status === 'ACTIVE') {
+        return { ...s, status: 'EXPIRED', closedAt: new Date().toISOString() };
+      }
+      return s;
+    });
+    this.saveSessions(updated);
+  },
+
+  /* ══════════════════════════════════
      Orders
      ══════════════════════════════════ */
   getOrders() {
@@ -346,6 +514,8 @@ const Store = {
         const table = this.getTableByNumber(order.tableNumber);
         if (table) {
           this.updateTable(table.id, { status: APP_DATA.TABLE_STATUS.AVAILABLE });
+          // ปิดเซสชันสั่งอาหารของโต๊ะนี้ทันทีที่ออเดอร์เสร็จสิ้นทั้งหมด
+          this.expireSessionForTable(order.tableNumber);
         }
       }
     }

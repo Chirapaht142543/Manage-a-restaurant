@@ -33,12 +33,12 @@ const APP_DATA = {
   },
 
   STATUS_ICONS: {
-    pending:   '⏳',
-    preparing: '👨‍🍳',
-    ready:     '✅',
-    served:    '🍽️',
-    completed: '💰',
-    cancelled: '❌',
+    pending:   '•',
+    preparing: '•',
+    ready:     '•',
+    served:    '•',
+    completed: '•',
+    cancelled: '•',
   },
 
   STATUS_COLORS: {

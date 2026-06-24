@@ -1,0 +1,66 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum TableStatus {
+  AVAILABLE
+  OCCUPIED
+}
+
+enum SessionStatus {
+  ACTIVE
+  COMPLETED
+  EXPIRED
+}
+
+model Table {
+  id        String         @id @default(uuid())
+  number    Int            @unique
+  seats     Int
+  status    TableStatus    @default(AVAILABLE)
+  sessions  OrderSession[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  @@map("tables")
+}
+
+model OrderSession {
+  id        String        @id @default(uuid())
+  tableId   String        @map("table_id")
+  table     Table         @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  token     String        @unique
+  status    SessionStatus @default(ACTIVE)
+  openedAt  DateTime      @default(now()) @map("opened_at")
+  closedAt  DateTime?     @map("closed_at")
+  createdAt DateTime      @default(now()) @map("created_at")
+  updatedAt DateTime      @updatedAt @map("updated_at")
+
+  @@index([token])
+  @@map("order_sessions")
+}
+
+enum UserRole {
+  OWNER
+  STAFF
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String   // Hashed password
+  name      String
+  role      UserRole @default(STAFF)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
